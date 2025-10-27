@@ -1,0 +1,42 @@
+{
+    "timestamp": 1761221314401,
+    "report_date": "2025-10-23 17:38:34",
+    "website": "https://aradadev.wpengine.com/en/aradaaustralia-2025/",
+    "test_id": "20251023_173728",
+    "baseline": {
+        "performance_score": 73.0,
+        "lcp_ms": 4647.84,
+        "fcp_ms": 1730.73,
+        "tti_ms": 4655.39,
+        "cls": 0.029,
+        "speed_index_ms": 27449.8
+    },
+    "under_load": {
+        "performance_score": 76.0,
+        "lcp_ms": 4194.02,
+        "fcp_ms": 1269.47,
+        "tti_ms": 4194.02,
+        "cls": 0.029,
+        "speed_index_ms": 22844.98
+    },
+    "comparison": {
+        "performance_score_diff": 3.0,
+        "performance_score_percent_change": 4.11,
+        "lcp_ms_diff": -453.83,
+        "lcp_ms_percent_change": -9.76,
+        "fcp_ms_diff": -461.26,
+        "fcp_ms_percent_change": -26.65,
+        "tti_ms_diff": -461.38,
+        "tti_ms_percent_change": -9.91,
+        "cls_diff": -0.0,
+        "speed_index_ms_diff": -4604.82,
+        "speed_index_ms_percent_change": -16.78
+    },
+    "status": {
+        "performance_degraded": false,
+        "lcp_critical": true,
+        "fcp_critical": false,
+        "tti_critical": false,
+        "cls_critical": false
+    }
+}

@@ -1,0 +1,483 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jmeterTestPlan version="1.2" properties="5.0" jmeter="5.6.3">
+  <hashTree>
+    <TestPlan guiclass="TestPlanGui" testclass="TestPlan" testname="Test Plan">
+      <elementProp name="TestPlan.user_defined_variables" elementType="Arguments" guiclass="ArgumentsPanel" testclass="Arguments" testname="User Defined Variables">
+        <collectionProp name="Arguments.arguments"/>
+      </elementProp>
+    </TestPlan>
+    <hashTree>
+      <ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="Lighthouse Audit Before Load">
+        <intProp name="ThreadGroup.num_threads">1</intProp>
+        <intProp name="ThreadGroup.ramp_time">1</intProp>
+        <boolProp name="ThreadGroup.same_user_on_next_iteration">true</boolProp>
+        <stringProp name="ThreadGroup.on_sample_error">continue</stringProp>
+        <elementProp name="ThreadGroup.main_controller" elementType="LoopController" guiclass="LoopControlPanel" testclass="LoopController" testname="Loop Controller">
+          <stringProp name="LoopController.loops">1</stringProp>
+          <boolProp name="LoopController.continue_forever">false</boolProp>
+        </elementProp>
+      </ThreadGroup>
+      <hashTree>
+        <JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="Before Load Audit">
+          <stringProp name="cacheKey">true</stringProp>
+          <stringProp name="filename"></stringProp>
+          <stringProp name="parameters"></stringProp>
+          <stringProp name="script">
+import groovy.json.JsonSlurper
+
+def website = &quot;https://aradadev.wpengine.com/en/aradaaustralia-2025/&quot;
+def outputDir = &quot;C:/Tabreze/Performance/Performance_Test_for_multiple_Websites/lighthouse-reports&quot;
+def timestamp = new Date().format(&quot;yyyyMMdd_HHmmss&quot;)
+
+def dir = new File(outputDir)
+if (!dir.exists()) {
+    dir.mkdirs()
+}
+
+log.info(&quot;=&quot; * 70)
+log.info(&quot;LIGHTHOUSE AUDIT - BEFORE LOAD (Baseline)&quot;)
+log.info(&quot;=&quot; * 70)
+
+try {
+    def outputPath = &quot;${outputDir}/baseline_${timestamp}&quot;
+    
+    def command = &quot;cmd /c lighthouse \&quot;${website}\&quot; --output=html --output=json --output-path=\&quot;${outputPath}\&quot; --chrome-flags=\&quot;--headless --no-sandbox\&quot; --quiet --only-categories=performance&quot;
+    
+    log.info(&quot;Executing baseline audit...&quot;)
+    
+    def process = command.execute()
+    def output = new StringBuilder()
+    def error = new StringBuilder()
+    
+    process.consumeProcessOutput(output, error)
+    def finished = process.waitFor(120, java.util.concurrent.TimeUnit.SECONDS)
+    
+    if (finished &amp;&amp; process.exitValue() == 0) {
+        log.info(&quot;✓ Baseline audit completed successfully&quot;)
+        
+        def jsonFile = new File(&quot;${outputPath}.report.json&quot;)
+        if (jsonFile.exists()) {
+            def jsonSlurper = new JsonSlurper()
+            def report = jsonSlurper.parse(jsonFile)
+            
+            def performance = report.categories.performance.score * 100
+            def audits = report.audits
+            
+            def baselineLcp = audits[&apos;largest-contentful-paint&apos;]?.numericValue ?: 0
+            def baselineFcp = audits[&apos;first-contentful-paint&apos;]?.numericValue ?: 0
+            def baselineTti = audits[&apos;interactive&apos;]?.numericValue ?: 0
+            def baselineCls = audits[&apos;cumulative-layout-shift&apos;]?.numericValue ?: 0
+            def baselineSpeedIndex = audits[&apos;speed-index&apos;]?.numericValue ?: 0
+            
+            log.info(&quot;\nBASELINE RESULTS:&quot;)
+            log.info(&quot;Performance Score: ${performance.round(2)}&quot;)
+            log.info(&quot;LCP: ${audits[&apos;largest-contentful-paint&apos;]?.displayValue ?: &apos;N/A&apos;}&quot;)
+            log.info(&quot;FCP: ${audits[&apos;first-contentful-paint&apos;]?.displayValue ?: &apos;N/A&apos;}&quot;)
+            log.info(&quot;CLS: ${audits[&apos;cumulative-layout-shift&apos;]?.displayValue ?: &apos;N/A&apos;}&quot;)
+            log.info(&quot;TTI: ${audits[&apos;interactive&apos;]?.displayValue ?: &apos;N/A&apos;}&quot;)
+            log.info(&quot;Speed Index: ${audits[&apos;speed-index&apos;]?.displayValue ?: &apos;N/A&apos;}&quot;)
+            
+            props.put(&quot;baseline_performance&quot;, performance as String)
+            props.put(&quot;baseline_lcp&quot;, baselineLcp as String)
+            props.put(&quot;baseline_fcp&quot;, baselineFcp as String)
+            props.put(&quot;baseline_tti&quot;, baselineTti as String)
+            props.put(&quot;baseline_cls&quot;, baselineCls as String)
+            props.put(&quot;baseline_speed_index&quot;, baselineSpeedIndex as String)
+            props.put(&quot;output_dir&quot;, outputDir)
+            props.put(&quot;test_timestamp&quot;, timestamp)
+            
+            log.info(&quot;\n✓ Baseline metrics stored&quot;)
+        }
+        
+        SampleResult.setResponseData(&quot;Baseline audit completed&quot;, &quot;UTF-8&quot;)
+        SampleResult.setResponseCode(&quot;200&quot;)
+        SampleResult.setSuccessful(true)
+        
+    } else {
+        throw new Exception(&quot;Baseline audit failed or timed out&quot;)
+    }
+    
+} catch (Exception e) {
+    log.error(&quot;✗ Baseline audit failed: ${e.getMessage()}&quot;)
+    e.printStackTrace()
+    SampleResult.setResponseData(&quot;Error: ${e.getMessage()}&quot;, &quot;UTF-8&quot;)
+    SampleResult.setResponseCode(&quot;500&quot;)
+    SampleResult.setSuccessful(false)
+}
+
+log.info(&quot;=&quot; * 70)</stringProp>
+          <stringProp name="scriptLanguage">groovy</stringProp>
+        </JSR223Sampler>
+        <hashTree/>
+        <ResultCollector guiclass="ViewResultsFullVisualizer" testclass="ResultCollector" testname="View Results Tree">
+          <boolProp name="ResultCollector.error_logging">false</boolProp>
+          <objProp>
+            <name>saveConfig</name>
+            <value class="SampleSaveConfiguration">
+              <time>true</time>
+              <latency>true</latency>
+              <timestamp>true</timestamp>
+              <success>true</success>
+              <label>true</label>
+              <code>true</code>
+              <message>true</message>
+              <threadName>true</threadName>
+              <dataType>true</dataType>
+              <encoding>false</encoding>
+              <assertions>true</assertions>
+              <subresults>true</subresults>
+              <responseData>false</responseData>
+              <samplerData>false</samplerData>
+              <xml>false</xml>
+              <fieldNames>true</fieldNames>
+              <responseHeaders>false</responseHeaders>
+              <requestHeaders>false</requestHeaders>
+              <responseDataOnError>false</responseDataOnError>
+              <saveAssertionResultsFailureMessage>true</saveAssertionResultsFailureMessage>
+              <assertionsResultsToSave>0</assertionsResultsToSave>
+              <bytes>true</bytes>
+              <sentBytes>true</sentBytes>
+              <url>true</url>
+              <threadCounts>true</threadCounts>
+              <idleTime>true</idleTime>
+              <connectTime>true</connectTime>
+            </value>
+          </objProp>
+          <stringProp name="filename"></stringProp>
+        </ResultCollector>
+        <hashTree/>
+      </hashTree>
+      <ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="Load Test">
+        <intProp name="ThreadGroup.num_threads">100</intProp>
+        <intProp name="ThreadGroup.ramp_time">2</intProp>
+        <boolProp name="ThreadGroup.same_user_on_next_iteration">true</boolProp>
+        <stringProp name="ThreadGroup.on_sample_error">continue</stringProp>
+        <elementProp name="ThreadGroup.main_controller" elementType="LoopController" guiclass="LoopControlPanel" testclass="LoopController" testname="Loop Controller">
+          <stringProp name="LoopController.loops">1</stringProp>
+          <boolProp name="LoopController.continue_forever">false</boolProp>
+        </elementProp>
+      </ThreadGroup>
+      <hashTree>
+        <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="ARADA" enabled="true">
+          <stringProp name="HTTPSampler.domain">aradadev.wpengine.com</stringProp>
+          <stringProp name="HTTPSampler.protocol">https</stringProp>
+          <stringProp name="HTTPSampler.path">/en/aradaaustralia-2025/</stringProp>
+          <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+          <stringProp name="HTTPSampler.method">GET</stringProp>
+          <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+          <boolProp name="HTTPSampler.postBodyRaw">false</boolProp>
+          <elementProp name="HTTPsampler.Arguments" elementType="Arguments" guiclass="HTTPArgumentsPanel" testclass="Arguments" testname="User Defined Variables">
+            <collectionProp name="Arguments.arguments"/>
+          </elementProp>
+        </HTTPSamplerProxy>
+        <hashTree/>
+        <ResultCollector guiclass="SummaryReport" testclass="ResultCollector" testname="Summary Report">
+          <boolProp name="ResultCollector.error_logging">false</boolProp>
+          <objProp>
+            <name>saveConfig</name>
+            <value class="SampleSaveConfiguration">
+              <time>true</time>
+              <latency>true</latency>
+              <timestamp>true</timestamp>
+              <success>true</success>
+              <label>true</label>
+              <code>true</code>
+              <message>true</message>
+              <threadName>true</threadName>
+              <dataType>true</dataType>
+              <encoding>false</encoding>
+              <assertions>true</assertions>
+              <subresults>true</subresults>
+              <responseData>false</responseData>
+              <samplerData>false</samplerData>
+              <xml>false</xml>
+              <fieldNames>true</fieldNames>
+              <responseHeaders>false</responseHeaders>
+              <requestHeaders>false</requestHeaders>
+              <responseDataOnError>false</responseDataOnError>
+              <saveAssertionResultsFailureMessage>true</saveAssertionResultsFailureMessage>
+              <assertionsResultsToSave>0</assertionsResultsToSave>
+              <bytes>true</bytes>
+              <sentBytes>true</sentBytes>
+              <url>true</url>
+              <threadCounts>true</threadCounts>
+              <idleTime>true</idleTime>
+              <connectTime>true</connectTime>
+            </value>
+          </objProp>
+          <stringProp name="filename"></stringProp>
+        </ResultCollector>
+        <hashTree/>
+      </hashTree>
+      <ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="Lighthouse Audit Under Load">
+        <intProp name="ThreadGroup.num_threads">1</intProp>
+        <intProp name="ThreadGroup.ramp_time">1</intProp>
+        <boolProp name="ThreadGroup.same_user_on_next_iteration">true</boolProp>
+        <stringProp name="ThreadGroup.on_sample_error">continue</stringProp>
+        <elementProp name="ThreadGroup.main_controller" elementType="LoopController" guiclass="LoopControlPanel" testclass="LoopController" testname="Loop Controller">
+          <stringProp name="LoopController.loops">1</stringProp>
+          <boolProp name="LoopController.continue_forever">false</boolProp>
+        </elementProp>
+      </ThreadGroup>
+      <hashTree>
+        <JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="Under Load Audit">
+          <stringProp name="cacheKey">true</stringProp>
+          <stringProp name="filename"></stringProp>
+          <stringProp name="parameters"></stringProp>
+          <stringProp name="script">import groovy.json.JsonSlurper
+
+def website2 = &quot;https://aradadev.wpengine.com/en/aradaaustralia-2025/&quot;
+
+log.info(&quot;=&quot; * 70)
+log.info(&quot;LIGHTHOUSE AUDIT - UNDER LOAD&quot;)
+log.info(&quot;=&quot; * 70)
+
+try {
+    log.info(&quot;Waiting 30 seconds for load to stabilize...&quot;)
+    Thread.sleep(30000)
+    
+    def outputDir2 = props.get(&quot;output_dir&quot;)
+    def timestamp2 = props.get(&quot;test_timestamp&quot;)
+    
+    if (!outputDir2 || !timestamp2) {
+        throw new Exception(&quot;Missing output directory or timestamp from baseline&quot;)
+    }
+    
+    def outputPath2 = &quot;${outputDir2}/under_load_${timestamp2}&quot;
+    
+    def command2 = &quot;cmd /c lighthouse \&quot;${website2}\&quot; --output=html --output=json --output-path=\&quot;${outputPath2}\&quot; --chrome-flags=\&quot;--headless --no-sandbox\&quot; --quiet --only-categories=performance&quot;
+    
+    log.info(&quot;Executing under-load audit...&quot;)
+    
+    def process2 = command2.execute()
+    def output2 = new StringBuilder()
+    def error2 = new StringBuilder()
+    
+    process2.consumeProcessOutput(output2, error2)
+    def finished2 = process2.waitFor(120, java.util.concurrent.TimeUnit.SECONDS)
+    
+    if (finished2 &amp;&amp; process2.exitValue() == 0) {
+        log.info(&quot;✓ Under-load audit completed successfully&quot;)
+        
+        def jsonFile2 = new File(&quot;${outputPath2}.report.json&quot;)
+        if (jsonFile2.exists()) {
+            def jsonSlurper2 = new JsonSlurper()
+            def report2 = jsonSlurper2.parse(jsonFile2)
+            
+            def performance2 = report2.categories.performance.score * 100
+            def audits2 = report2.audits
+            
+            def underLoadLcp = audits2[&apos;largest-contentful-paint&apos;]?.numericValue ?: 0
+            def underLoadFcp = audits2[&apos;first-contentful-paint&apos;]?.numericValue ?: 0
+            def underLoadTti = audits2[&apos;interactive&apos;]?.numericValue ?: 0
+            def underLoadCls = audits2[&apos;cumulative-layout-shift&apos;]?.numericValue ?: 0
+            def underLoadSpeedIndex = audits2[&apos;speed-index&apos;]?.numericValue ?: 0
+            
+            log.info(&quot;\nUNDER LOAD RESULTS:&quot;)
+            log.info(&quot;Performance Score: ${performance2.round(2)}&quot;)
+            log.info(&quot;LCP: ${audits2[&apos;largest-contentful-paint&apos;]?.displayValue ?: &apos;N/A&apos;}&quot;)
+            log.info(&quot;FCP: ${audits2[&apos;first-contentful-paint&apos;]?.displayValue ?: &apos;N/A&apos;}&quot;)
+            log.info(&quot;CLS: ${audits2[&apos;cumulative-layout-shift&apos;]?.displayValue ?: &apos;N/A&apos;}&quot;)
+            log.info(&quot;TTI: ${audits2[&apos;interactive&apos;]?.displayValue ?: &apos;N/A&apos;}&quot;)
+            log.info(&quot;Speed Index: ${audits2[&apos;speed-index&apos;]?.displayValue ?: &apos;N/A&apos;}&quot;)
+            
+            props.put(&quot;under_load_performance&quot;, performance2 as String)
+            props.put(&quot;under_load_lcp&quot;, underLoadLcp as String)
+            props.put(&quot;under_load_fcp&quot;, underLoadFcp as String)
+            props.put(&quot;under_load_tti&quot;, underLoadTti as String)
+            props.put(&quot;under_load_cls&quot;, underLoadCls as String)
+            props.put(&quot;under_load_speed_index&quot;, underLoadSpeedIndex as String)
+            
+            def baselinePerf = props.get(&quot;baseline_performance&quot;)?.toDouble() ?: 0
+            def baselineLcp = props.get(&quot;baseline_lcp&quot;)?.toDouble() ?: 0
+            
+            def perfDiff = performance2 - baselinePerf
+            def lcpDiff = underLoadLcp - baselineLcp
+            
+            log.info(&quot;\nCOMPARISON:&quot;)
+            log.info(&quot;Performance: ${baselinePerf.round(2)} → ${performance2.round(2)} (${perfDiff &gt; 0 ? &apos;+&apos; : &apos;&apos;}${perfDiff.round(2)})&quot;)
+            log.info(&quot;LCP: ${baselineLcp.round(2)}ms → ${underLoadLcp.round(2)}ms (${lcpDiff &gt; 0 ? &apos;+&apos; : &apos;&apos;}${lcpDiff.round(2)}ms)&quot;)
+            
+            if (perfDiff &lt; -10) {
+                log.warn(&quot;⚠ WARNING: Performance degraded by ${Math.abs(perfDiff).round(2)} points!&quot;)
+            }
+            
+            SampleResult.setResponseData(&quot;Under-load audit completed&quot;, &quot;UTF-8&quot;)
+            SampleResult.setResponseCode(&quot;200&quot;)
+            SampleResult.setSuccessful(true)
+            
+        } else {
+            throw new Exception(&quot;JSON report file not found: ${outputPath2}.report.json&quot;)
+        }
+        
+    } else {
+        throw new Exception(&quot;Under-load audit failed or timed out. Exit code: ${process2.exitValue()}&quot;)
+    }
+    
+} catch (Exception e) {
+    log.error(&quot;✗ Under-load audit failed: ${e.getMessage()}&quot;)
+    e.printStackTrace()
+    SampleResult.setResponseData(&quot;Error: ${e.getMessage()}&quot;, &quot;UTF-8&quot;)
+    SampleResult.setResponseCode(&quot;500&quot;)
+    SampleResult.setSuccessful(false)
+}
+
+log.info(&quot;=&quot; * 70)</stringProp>
+          <stringProp name="scriptLanguage">groovy</stringProp>
+        </JSR223Sampler>
+        <hashTree/>
+        <JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="Generate Grafana JSON Report">
+          <stringProp name="scriptLanguage">groovy</stringProp>
+          <stringProp name="parameters"></stringProp>
+          <stringProp name="filename"></stringProp>
+          <stringProp name="cacheKey">true</stringProp>
+          <stringProp name="script">import groovy.json.JsonBuilder
+
+log.info(&quot;=&quot; * 70)
+log.info(&quot;GENERATING GRAFANA JSON REPORT&quot;)
+log.info(&quot;=&quot; * 70)
+
+try {
+    def outputDir3 = props.get(&quot;output_dir&quot;)
+    def timestamp3 = props.get(&quot;test_timestamp&quot;)
+    
+    def baselinePerf = (props.get(&quot;baseline_performance&quot;)?.toDouble() ?: 0.0) as Double
+    def baselineLcp = (props.get(&quot;baseline_lcp&quot;)?.toDouble() ?: 0.0) as Double
+    def baselineFcp = (props.get(&quot;baseline_fcp&quot;)?.toDouble() ?: 0.0) as Double
+    def baselineTti = (props.get(&quot;baseline_tti&quot;)?.toDouble() ?: 0.0) as Double
+    def baselineCls = (props.get(&quot;baseline_cls&quot;)?.toDouble() ?: 0.0) as Double
+    def baselineSpeedIndex = (props.get(&quot;baseline_speed_index&quot;)?.toDouble() ?: 0.0) as Double
+    
+    def underLoadPerf = (props.get(&quot;under_load_performance&quot;)?.toDouble() ?: 0.0) as Double
+    def underLoadLcp = (props.get(&quot;under_load_lcp&quot;)?.toDouble() ?: 0.0) as Double
+    def underLoadFcp = (props.get(&quot;under_load_fcp&quot;)?.toDouble() ?: 0.0) as Double
+    def underLoadTti = (props.get(&quot;under_load_tti&quot;)?.toDouble() ?: 0.0) as Double
+    def underLoadCls = (props.get(&quot;under_load_cls&quot;)?.toDouble() ?: 0.0) as Double
+    def underLoadSpeedIndex = (props.get(&quot;under_load_speed_index&quot;)?.toDouble() ?: 0.0) as Double
+    
+    log.info(&quot;Baseline: perf=${baselinePerf}, lcp=${baselineLcp}, fcp=${baselineFcp}, tti=${baselineTti}, cls=${baselineCls}&quot;)
+    log.info(&quot;UnderLoad: perf=${underLoadPerf}, lcp=${underLoadLcp}, fcp=${underLoadFcp}, tti=${underLoadTti}, cls=${underLoadCls}&quot;)
+    
+    def perfDiff = underLoadPerf - baselinePerf
+    def lcpDiff = underLoadLcp - baselineLcp
+    def fcpDiff = underLoadFcp - baselineFcp
+    def ttiDiff = underLoadTti - baselineTti
+    def clsDiff = underLoadCls - baselineCls
+    def speedIndexDiff = underLoadSpeedIndex - baselineSpeedIndex
+    
+    def perfPercent = baselinePerf &gt; 0 ? (perfDiff / baselinePerf) * 100 : 0.0
+    def lcpPercent = baselineLcp &gt; 0 ? (lcpDiff / baselineLcp) * 100 : 0.0
+    def fcpPercent = baselineFcp &gt; 0 ? (fcpDiff / baselineFcp) * 100 : 0.0
+    def ttiPercent = baselineTti &gt; 0 ? (ttiDiff / baselineTti) * 100 : 0.0
+    def speedIndexPercent = baselineSpeedIndex &gt; 0 ? (speedIndexDiff / baselineSpeedIndex) * 100 : 0.0
+    
+    log.info(&quot;Diffs: perf=${perfDiff}, lcp=${lcpDiff}, fcp=${fcpDiff}, tti=${ttiDiff}&quot;)
+    log.info(&quot;Percents: perf=${perfPercent}, lcp=${lcpPercent}, fcp=${fcpPercent}, tti=${ttiPercent}&quot;)
+    
+    def grafanaData = [
+        timestamp: System.currentTimeMillis(),
+        report_date: new Date().format(&quot;yyyy-MM-dd HH:mm:ss&quot;),
+        website: &quot;https://aradadev.wpengine.com/en/aradaaustralia-2025/&quot;,
+        test_id: timestamp3,
+        baseline: [
+            performance_score: String.format(&quot;%.2f&quot;, baselinePerf).toDouble(),
+            lcp_ms: String.format(&quot;%.2f&quot;, baselineLcp).toDouble(),
+            fcp_ms: String.format(&quot;%.2f&quot;, baselineFcp).toDouble(),
+            tti_ms: String.format(&quot;%.2f&quot;, baselineTti).toDouble(),
+            cls: String.format(&quot;%.3f&quot;, baselineCls).toDouble(),
+            speed_index_ms: String.format(&quot;%.2f&quot;, baselineSpeedIndex).toDouble()
+        ],
+        under_load: [
+            performance_score: String.format(&quot;%.2f&quot;, underLoadPerf).toDouble(),
+            lcp_ms: String.format(&quot;%.2f&quot;, underLoadLcp).toDouble(),
+            fcp_ms: String.format(&quot;%.2f&quot;, underLoadFcp).toDouble(),
+            tti_ms: String.format(&quot;%.2f&quot;, underLoadTti).toDouble(),
+            cls: String.format(&quot;%.3f&quot;, underLoadCls).toDouble(),
+            speed_index_ms: String.format(&quot;%.2f&quot;, underLoadSpeedIndex).toDouble()
+        ],
+        comparison: [
+            performance_score_diff: String.format(&quot;%.2f&quot;, perfDiff).toDouble(),
+            performance_score_percent_change: String.format(&quot;%.2f&quot;, perfPercent).toDouble(),
+            lcp_ms_diff: String.format(&quot;%.2f&quot;, lcpDiff).toDouble(),
+            lcp_ms_percent_change: String.format(&quot;%.2f&quot;, lcpPercent).toDouble(),
+            fcp_ms_diff: String.format(&quot;%.2f&quot;, fcpDiff).toDouble(),
+            fcp_ms_percent_change: String.format(&quot;%.2f&quot;, fcpPercent).toDouble(),
+            tti_ms_diff: String.format(&quot;%.2f&quot;, ttiDiff).toDouble(),
+            tti_ms_percent_change: String.format(&quot;%.2f&quot;, ttiPercent).toDouble(),
+            cls_diff: String.format(&quot;%.3f&quot;, clsDiff).toDouble(),
+            speed_index_ms_diff: String.format(&quot;%.2f&quot;, speedIndexDiff).toDouble(),
+            speed_index_ms_percent_change: String.format(&quot;%.2f&quot;, speedIndexPercent).toDouble()
+        ],
+        status: [
+            performance_degraded: perfDiff &lt; -10,
+            lcp_critical: underLoadLcp &gt; 4000,
+            fcp_critical: underLoadFcp &gt; 3000,
+            tti_critical: underLoadTti &gt; 7300,
+            cls_critical: underLoadCls &gt; 0.25
+        ]
+    ]
+    
+    def jsonBuilder = new JsonBuilder(grafanaData)
+    def jsonReportPath = &quot;${outputDir3}/grafana_report_${timestamp3}.json&quot;
+    new File(jsonReportPath).text = jsonBuilder.toPrettyString()
+    
+    log.info(&quot;✓ Grafana JSON Report created successfully&quot;)
+    log.info(&quot;Location: ${jsonReportPath}&quot;)
+    log.info(&quot;\n${jsonBuilder.toPrettyString()}&quot;)
+    
+    SampleResult.setResponseData(&quot;Grafana JSON report generated at: ${jsonReportPath}&quot;, &quot;UTF-8&quot;)
+    SampleResult.setResponseCode(&quot;200&quot;)
+    SampleResult.setSuccessful(true)
+    
+} catch (Exception e) {
+    log.error(&quot;✗ Grafana JSON report generation failed: ${e.getMessage()}&quot;)
+    e.printStackTrace()
+    SampleResult.setResponseData(&quot;Error: ${e.getMessage()}&quot;, &quot;UTF-8&quot;)
+    SampleResult.setResponseCode(&quot;500&quot;)
+    SampleResult.setSuccessful(false)
+}
+
+log.info(&quot;=&quot; * 70)</stringProp>
+        </JSR223Sampler>
+        <hashTree/>
+        <ResultCollector guiclass="ViewResultsFullVisualizer" testclass="ResultCollector" testname="View Results Tree">
+          <boolProp name="ResultCollector.error_logging">false</boolProp>
+          <objProp>
+            <name>saveConfig</name>
+            <value class="SampleSaveConfiguration">
+              <time>true</time>
+              <latency>true</latency>
+              <timestamp>true</timestamp>
+              <success>true</success>
+              <label>true</label>
+              <code>true</code>
+              <message>true</message>
+              <threadName>true</threadName>
+              <dataType>true</dataType>
+              <encoding>false</encoding>
+              <assertions>true</assertions>
+              <subresults>true</subresults>
+              <responseData>false</responseData>
+              <samplerData>false</samplerData>
+              <xml>false</xml>
+              <fieldNames>true</fieldNames>
+              <responseHeaders>false</responseHeaders>
+              <requestHeaders>false</requestHeaders>
+              <responseDataOnError>false</responseDataOnError>
+              <saveAssertionResultsFailureMessage>true</saveAssertionResultsFailureMessage>
+              <assertionsResultsToSave>0</assertionsResultsToSave>
+              <bytes>true</bytes>
+              <sentBytes>true</sentBytes>
+              <url>true</url>
+              <threadCounts>true</threadCounts>
+              <idleTime>true</idleTime>
+              <connectTime>true</connectTime>
+            </value>
+          </objProp>
+          <stringProp name="filename"></stringProp>
+        </ResultCollector>
+        <hashTree/>
+      </hashTree>
+    </hashTree>
+  </hashTree>
+</jmeterTestPlan>
